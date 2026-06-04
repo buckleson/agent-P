@@ -1,0 +1,19 @@
+{
+  "_users": {
+    "vikii": {
+      "tasks_opened": true,
+      "theme": {
+        "name": "cute",
+        "colors": {
+          "bg": "#fff0f5",
+          "fg": "#d4608a",
+          "panel": "#fff8fa",
+          "border": "#f0c0d0",
+          "red": "#ff6b9d"
+        },
+        "bgPattern": "sparkles",
+        "bgEffectColor": "#ff8cb8"
+      }
+    }
+  }
+}

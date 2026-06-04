@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="agent-P sketch platypus mascot">
+  <g fill="none" stroke="#7467f0" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M186 172c-26 35-31 91-28 150 4 78 42 116 96 116s92-38 96-116c3-59-2-115-28-150-27-36-92-36-136 0z" stroke-width="16"/>
+    <path d="M177 201c-21 26-28 76-24 126" stroke-width="5" opacity=".28"/>
+    <path d="M322 201c21 26 28 76 24 126" stroke-width="5" opacity=".28"/>
+
+    <path d="M158 286 74 330 161 364" fill="#7467f0" fill-opacity=".12" stroke-width="14"/>
+    <path d="M101 326 151 298M125 350 178 315M84 346 155 379" stroke-width="5" opacity=".45"/>
+
+    <path d="M176 286c-29 21-42 48-39 80" stroke-width="15"/>
+    <path d="M139 365c11 8 24 7 36-2" stroke-width="10"/>
+    <path d="M331 286c23 18 35 43 32 74" stroke-width="15"/>
+    <path d="M345 360c10 7 23 5 33-4" stroke-width="10"/>
+
+    <ellipse cx="226" cy="166" rx="38" ry="45" fill="#7467f0" fill-opacity=".08" stroke-width="12"/>
+    <ellipse cx="288" cy="166" rx="38" ry="45" fill="#7467f0" fill-opacity=".08" stroke-width="12"/>
+    <circle cx="238" cy="172" r="8" fill="#7467f0" stroke="none"/>
+    <circle cx="277" cy="172" r="8" fill="#7467f0" stroke="none"/>
+    <path d="M230 151c9-8 22-8 30 0M272 151c9-8 22-8 30 0" stroke-width="5" opacity=".55"/>
+
+    <path d="M186 211c26-22 112-25 151-8 11 5 11 20 0 27-43 25-128 24-164 5-15-8-8-18 13-24z" fill="#7467f0" fill-opacity=".15" stroke-width="13"/>
+    <path d="M205 232c39 12 88 9 125-9" stroke-width="5" opacity=".35"/>
+
+    <path d="M185 121c43-28 112-39 180-18l-34 49c-50-13-102-7-151 20z" fill="#7467f0" fill-opacity=".18" stroke-width="12"/>
+    <path d="M213 60c35 2 73 11 102 34l-39 28c-29-8-59-5-85 6z" fill="#7467f0" fill-opacity=".16" stroke-width="12"/>
+    <path d="M181 149c56-28 115-34 175-18" stroke-width="12"/>
+
+    <path d="M212 431c-20 22-55 35-78 27 9-25 35-48 64-48z" fill="#7467f0" fill-opacity=".18" stroke-width="13"/>
+    <path d="M302 431c20 22 55 35 78 27-9-25-35-48-64-48z" fill="#7467f0" fill-opacity=".18" stroke-width="13"/>
+    <path d="M153 457c15-4 30-13 43-26M360 457c-15-4-30-13-43-26" stroke-width="5" opacity=".35"/>
+  </g>
+</svg>

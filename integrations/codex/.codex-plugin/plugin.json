@@ -1,0 +1,22 @@
+{
+  "name": "agent-p",
+  "version": "0.1.1",
+  "description": "Connect Codex to a scoped agent-P instance.",
+  "author": {
+    "name": "agent-P"
+  },
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "agent-P",
+    "shortDescription": "Use scoped agent-P tools from Codex.",
+    "longDescription": "Connects Codex terminal sessions to agent-P through user-controlled scoped API tokens. Codex must use /api/codex/* endpoints so agent-P Settings can enforce tool access.",
+    "developerName": "agent-P",
+    "category": "Productivity",
+    "capabilities": [
+      "todos",
+      "email",
+      "scoped-api"
+    ],
+    "defaultPrompt": "Use agent-P only through configured scoped access. Check capabilities before reading or writing data."
+  }
+}
