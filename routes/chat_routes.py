@@ -276,6 +276,7 @@ def setup_chat_routes(
         use_research = chat_request.use_research
         time_filter = chat_request.time_filter
         preset_id = chat_request.preset_id
+        token_optimizer_enabled = chat_request.token_optimizer_enabled is not False
 
         # Verify the caller owns this session before loading it.
         # Without this, any authenticated user can post into another user's chat.
@@ -318,6 +319,7 @@ def setup_chat_routes(
             use_web=use_web,
             time_filter=time_filter,
             webhook_manager=webhook_manager,
+            token_optimizer_enabled=token_optimizer_enabled,
         )
 
         # Research injection
@@ -390,6 +392,7 @@ def setup_chat_routes(
         allow_bash = form_data.get("allow_bash")
         allow_web_search = form_data.get("allow_web_search")
         use_rag = form_data.get("use_rag")
+        token_optimizer_enabled_raw = form_data.get("token_optimizer_enabled")
         search_context = form_data.get("search_context")  # pre-fetched web search results (compare mode)
         compare_mode = str(form_data.get("compare_mode", "")).lower() == "true"
         incognito = str(form_data.get("incognito", "")).lower() == "true"
@@ -487,6 +490,9 @@ def setup_chat_routes(
                 pass
 
         no_memory = str(form_data.get("no_memory", "")).lower() == "true"
+        if body and "token_optimizer_enabled" in body:
+            token_optimizer_enabled_raw = body.get("token_optimizer_enabled")
+        token_optimizer_enabled = str(token_optimizer_enabled_raw).lower() not in {"false", "0", "off", "no"}
 
         # Build shared context (stream path uses enhanced_message for context preface)
         ctx = await build_chat_context(
@@ -508,6 +514,7 @@ def setup_chat_routes(
             # manage_skills (agent mode). In plain chat or incognito the
             # index would be useless / unwanted noise.
             agent_mode=(chat_mode == "agent"),
+            token_optimizer_enabled=token_optimizer_enabled,
         )
 
         _research_flags = {"do": do_research}  # Mutable container for generator scope

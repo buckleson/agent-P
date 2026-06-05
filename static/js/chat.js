@@ -51,6 +51,16 @@ import createResearchSynapse from './researchSynapse.js';
   // shortModel and modelColor are now in chatRenderer.js
   var _shortModel = chatRenderer.shortModel;
   var _applyModelColor = chatRenderer.applyModelColor;
+  function _isTokenOptimizerEnabled() {
+    try {
+      if (typeof window.__agentPTokenOptimizerEnabled === 'boolean') {
+        return window.__agentPTokenOptimizerEnabled;
+      }
+      return localStorage.getItem('agent-p-token-optimizer-enabled') !== 'false';
+    } catch (_) {
+      return true;
+    }
+  }
   // Per-session research tracking (supports concurrent research across sessions)
   const _researchingStreamIds = new Set();
   let _researchTimerEl = null, _researchTimerInterval = null;
@@ -741,6 +751,7 @@ import createResearchSynapse from './researchSynapse.js';
       const fd = new FormData();
       fd.append('message', _finalMsgWithInject);
       fd.append('session', streamSessionId);
+      fd.append('token_optimizer_enabled', _isTokenOptimizerEnabled() ? 'true' : 'false');
       if (ids.length) fd.append('attachments', JSON.stringify(ids));
       // Auto-save & send active doc ID so the backend sees latest content
       if (documentModule && documentModule.isPanelOpen() && documentModule.getCurrentDocId()) {
@@ -2500,7 +2511,7 @@ import createResearchSynapse from './researchSynapse.js';
         }
         // TTS auto-play: streaming mode flushes remaining text, non-streaming enqueues full message
         if (accumulated && window.aiTTSManager && window.aiTTSManager.autoPlay) {
-          const ttsBtn = holder.querySelector('.ai-tts-button');
+          const ttsBtn = footerTarget.querySelector('.ai-tts-button') || holder.querySelector('.ai-tts-button');
           if (ttsBtn) {
             var ICON_PLAY_TTS = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 3 20 12 6 21 6 3"/></svg>';
             var ICON_STOP_TTS = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>';

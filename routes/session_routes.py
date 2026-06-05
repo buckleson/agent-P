@@ -216,6 +216,14 @@ def setup_session_routes(session_manager: SessionManager, config: dict, webhook_
                 _purge_db.close()
         except Exception:
             pass
+        # Refresh DB-backed metadata on each sidebar load. The session manager
+        # keeps a lightweight in-memory cache, but a server restart can leave
+        # it empty while the database still has prior chats. Without this, the
+        # sidebar can look blank even though previous sessions exist.
+        try:
+            session_manager.load_sessions()
+        except Exception as e:
+            logger.warning("Failed to refresh sessions from DB before listing: %s", e)
         user_sessions = session_manager.get_sessions_for_user(user)
         # Fetch folder info from DB for each session
         db = SessionLocal()

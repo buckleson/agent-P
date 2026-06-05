@@ -265,6 +265,7 @@ EMBEDDING_URL=
 | Package | Unlocks |
 | --- | --- |
 | `faster-whisper` | Local speech-to-text. |
+| `kokoro` + `soundfile` | Local Kokoro text-to-speech for spoken replies. |
 | `duckduckgo-search` | DuckDuckGo search provider support. |
 | `PyMuPDF` | PDF page rendering and form support. Note: AGPL-3.0. |
 | `markitdown` | Office, spreadsheet, presentation, EPUB, and document extraction. |

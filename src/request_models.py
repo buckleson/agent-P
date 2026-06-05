@@ -12,6 +12,7 @@ class ChatRequest(BaseModel):
     use_research: Optional[bool] = Field(default=False, description="Enable deep research")
     time_filter: Optional[str] = Field(default=None, description="Time filter for search")
     preset_id: Optional[str] = Field(default=None, description="Preset identifier")
+    token_optimizer_enabled: Optional[bool] = Field(default=True, description="Enable terse token-saving responses")
     
     @field_validator('message')
     @classmethod

@@ -12,6 +12,12 @@
 # GPU-accelerated transcription — it's auto-detected, CPU is used otherwise.
 faster-whisper
 
+# Local text-to-speech via Kokoro-82M, for the "local" TTS provider and the
+# Talk button's spoken replies. The current local TTS service expects CUDA for
+# Kokoro acceleration; without a usable CUDA GPU it will report unavailable.
+kokoro
+soundfile
+
 # DuckDuckGo as a search provider option.
 # Install if you want DDG in the search-provider dropdown.
 # Alternatives: SearXNG, Brave, Tavily, Serper, Google PSE.

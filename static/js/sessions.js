@@ -772,6 +772,16 @@ function _renderSessionListImpl() {
   const savedOrder = Storage.get('session-order');
   let orderedSessions = sessions.filter(s => !s.archived && s.folder !== 'Assistant' && !_isIncognitoSession(s.id) && (s.name || '').trim() !== 'Nobody' && (s.name || '').trim() !== 'Incognito');
 
+  if (orderedSessions.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'session-list-empty';
+    empty.textContent = 'No chats yet';
+    list.innerHTML = '';
+    list.appendChild(empty);
+    _postRenderSessionList(list);
+    return;
+  }
+
   if (savedOrder) {
     try {
       const orderIds = JSON.parse(savedOrder);
@@ -1374,11 +1384,7 @@ export async function loadSessions() {
     renderSessionList();
 
     const sessionsSection = uiModule.el('sessions-section');
-    if (sessions.length === 0) {
-      sessionsSection.classList.add('hidden');
-    } else {
-      sessionsSection.classList.remove('hidden');
-    }
+    if (sessionsSection) sessionsSection.classList.remove('hidden');
 
     const activeSessions = sessions.filter(s => !s.archived);
     // "Transient" sessions = the singleton Assistant chat + any task-output
@@ -2629,7 +2635,7 @@ export function openLibrary(defaultTab) {
   modal.innerHTML = `
     <div class="modal-content doclib-modal-content">
       <div class="modal-header">
-        <h4><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:6px"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>Library <span id="lib-stats" style="font-size:0.8em;opacity:0.5;font-weight:normal;margin-left:4px"></span></h4>
+        <h4><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:6px"><path d="M5 7h14v14H5z"/><path d="M8 7V4h8v3"/><path d="M9 12h6"/><path d="M9 16h4"/></svg>Collect <span id="lib-stats" style="font-size:0.8em;opacity:0.5;font-weight:normal;margin-left:4px"></span></h4>
         <button class="close-btn" id="lib-close">✖</button>
       </div>
       <div class="modal-body">

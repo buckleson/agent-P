@@ -64,6 +64,12 @@ function _resetRecordingUI() {
     sendBtn.classList.remove('recording');
     sendBtn.dataset.mode = '';
   }
+  const talkBtn = document.getElementById('voice-talk-btn');
+  if (talkBtn) {
+    talkBtn.classList.remove('recording', 'transcribing');
+    talkBtn.removeAttribute('aria-pressed');
+    talkBtn.title = 'Talk to agent with local ASR/TTS';
+  }
   if (window._updateSendBtnIcon) {
     setTimeout(window._updateSendBtnIcon, 50);
   }
@@ -148,7 +154,7 @@ function insertTranscription(text, showToast) {
 /**
  * Start voice recording
  */
-export function startRecording(onFileCreated, showToast, showError) {
+export function startRecording(onFileCreated, showToast, showError, options = {}) {
   // Check for secure context (getUserMedia requires HTTPS or localhost)
   if (!window.isSecureContext) {
     if (showError) showError('Microphone requires HTTPS. Use a reverse proxy with SSL or access via localhost.');
@@ -192,10 +198,15 @@ export function startRecording(onFileCreated, showToast, showError) {
         } else if (provider === 'local' || provider.startsWith('endpoint:')) {
           // Show "Transcribing..." feedback
           if (showToast) showToast('Transcribing...', 5000);
+          const talkBtn = document.getElementById('voice-talk-btn');
+          if (talkBtn) talkBtn.classList.add('transcribing');
           try {
             const transcript = await transcribeOnServer(audioBlob);
             if (transcript) {
               insertTranscription(transcript, showToast);
+              if (typeof options.onTranscript === 'function') {
+                options.onTranscript(transcript);
+              }
             } else {
               if (showToast) showToast('No speech detected');
             }
@@ -279,5 +290,7 @@ const voiceRecorderModule = {
   get _sttProvider() { return _sttProvider; },
   set _sttProvider(v) { _sttProvider = v; },
 };
+
+window.voiceRecorderModule = voiceRecorderModule;
 
 export default voiceRecorderModule;

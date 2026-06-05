@@ -203,6 +203,77 @@ body.bg-pattern-sparkles {
     .chat-top-bar::after {
       content: none;
     }
+    .token-optimizer-toggle {
+      position: absolute;
+      right: 14px;
+      top: 4px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 30px;
+      max-width: min(260px, 38vw);
+      padding: 0 11px 0 8px;
+      border: 1px solid color-mix(in srgb, var(--accent, var(--red)) 34%, transparent);
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--panel) 72%, transparent);
+      color: var(--fg);
+      box-shadow: 0 10px 28px color-mix(in srgb, var(--fg) 8%, transparent);
+      backdrop-filter: blur(16px) saturate(135%);
+      -webkit-backdrop-filter: blur(16px) saturate(135%);
+      cursor: pointer;
+      z-index: 3;
+      font: 700 12px/1 var(--font-family, system-ui, sans-serif);
+      white-space: nowrap;
+      transition: border-color 0.18s ease, background 0.18s ease, opacity 0.18s ease, transform 0.18s ease;
+    }
+    .token-optimizer-toggle:hover {
+      transform: translateY(-1px);
+      border-color: color-mix(in srgb, var(--accent, var(--red)) 62%, transparent);
+    }
+    .token-optimizer-track {
+      width: 34px;
+      height: 18px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--accent, var(--red)) 68%, var(--panel));
+      position: relative;
+      flex: 0 0 auto;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, #fff 22%, transparent);
+    }
+    .token-optimizer-thumb {
+      position: absolute;
+      top: 3px;
+      left: 18px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 2px 8px color-mix(in srgb, #000 22%, transparent);
+      transition: left 0.18s ease, background 0.18s ease;
+    }
+    .token-optimizer-toggle.is-off {
+      opacity: 0.72;
+      border-color: color-mix(in srgb, var(--fg) 20%, transparent);
+    }
+    .token-optimizer-toggle.is-off .token-optimizer-track {
+      background: color-mix(in srgb, var(--fg) 16%, var(--panel));
+    }
+    .token-optimizer-toggle.is-off .token-optimizer-thumb {
+      left: 4px;
+      background: color-mix(in srgb, var(--fg) 72%, #fff);
+    }
+    @media (max-width: 720px) {
+      .token-optimizer-toggle {
+        right: 8px;
+        top: 5px;
+        max-width: 142px;
+        padding-right: 9px;
+        font-size: 10px;
+      }
+      .token-optimizer-label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    }
     body.sidebar-collapsed.hamburger-left .chat-top-bar {
       padding-left: 38px;
     }
@@ -2470,6 +2541,41 @@ body.bg-pattern-sparkles {
     .send-btn:hover {
       background: var(--send-btn-hover, color-mix(in srgb, var(--red) 80%, white));
       color: #fff;
+    }
+    .voice-talk-btn {
+      width: 32px;
+      height: 32px !important;
+      border-radius: 10px;
+      border: 1px solid color-mix(in srgb, var(--accent, var(--red)) 45%, var(--border));
+      background: color-mix(in srgb, var(--accent, var(--red)) 13%, var(--panel, #fff));
+      color: var(--accent, var(--red));
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      cursor: pointer;
+      transition: background .2s ease, color .2s ease, border-color .2s ease, transform .18s ease, box-shadow .2s ease;
+    }
+    .voice-talk-btn:hover {
+      background: color-mix(in srgb, var(--accent, var(--red)) 86%, var(--panel, #fff));
+      color: #fff;
+      border-color: transparent;
+      transform: translateY(-1px);
+      box-shadow: 0 8px 18px color-mix(in srgb, var(--accent, var(--red)) 24%, transparent);
+    }
+    .voice-talk-btn.recording {
+      background: var(--red) !important;
+      border-color: transparent !important;
+      color: #fff !important;
+      animation: pulse-recording 1.15s ease-in-out infinite;
+    }
+    .voice-talk-btn.transcribing {
+      pointer-events: none;
+      opacity: .7;
+    }
+    .voice-talk-btn svg {
+      width: 17px;
+      height: 17px;
     }
     .send-btn.mic-mode,
     .send-btn.newchat-mode {
@@ -7507,6 +7613,17 @@ a.chat-link:hover {
 .sidebar .session-star svg {
   width: 19px;
   height: 19px;
+}
+.session-list-empty {
+  margin: 8px 12px 12px;
+  padding: 12px 14px;
+  border: 1px dashed color-mix(in srgb, var(--border) 70%, transparent);
+  border-radius: 14px;
+  color: color-mix(in srgb, var(--fg) 55%, transparent);
+  background: color-mix(in srgb, var(--panel) 46%, transparent);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
 }
 .sidebar-brand-title {
   font-size: 1.2rem;
@@ -19804,6 +19921,12 @@ body.gallery-selecting .gallery-dl-btn,
   /* Repo input + model search read oversized at 16px; bring their text and
      placeholder hints down to match the rest of the cookbook. */
   .cookbook-dl-repo, .hwfit-search { font-size: 13px !important; }
+  .cookbook-local-head { flex-direction: column; }
+  .cookbook-local-grid { grid-template-columns: 1fr; }
+  .cookbook-local-toggle {
+    width: 100%;
+    justify-content: flex-start;
+  }
   .cookbook-cmd-preview { font-size: 12px; padding: 8px 10px; }
   .cookbook-btn { font-size: 12px; padding: 6px 12px; }
   .cookbook-tab { font-size: 13px; }
@@ -20268,6 +20391,98 @@ body.gallery-selecting .gallery-dl-btn,
   margin: 10px 0 4px;
 }
 .cookbook-section-title:first-child { margin-top: 0; }
+
+/* Local LLM setup */
+.cookbook-local-setup {
+  padding: 12px;
+  margin: 2px 0 10px;
+  border: 1px solid color-mix(in srgb, var(--accent, var(--red)) 26%, var(--border));
+  border-radius: 10px;
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--accent, var(--red)) 12%, transparent), transparent 56%),
+    color-mix(in srgb, var(--panel) 76%, transparent);
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--fg) 8%, transparent);
+}
+.cookbook-local-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.cookbook-local-head h3 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.2;
+  color: var(--fg);
+}
+.cookbook-local-head p {
+  margin: 4px 0 0;
+  max-width: 620px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--fg-muted);
+}
+.cookbook-local-chip {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border: 1px solid color-mix(in srgb, var(--accent, var(--red)) 30%, var(--border));
+  border-radius: 999px;
+  color: var(--accent, var(--red));
+  background: color-mix(in srgb, var(--accent, var(--red)) 9%, transparent);
+  font-size: 11px;
+  font-weight: 650;
+}
+.cookbook-local-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) 132px 118px minmax(150px, 190px) 104px 142px 136px;
+  gap: 8px;
+  align-items: center;
+}
+.cookbook-local-model {
+  font-family: 'Fira Code', monospace;
+}
+.cookbook-local-toggle {
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  color: var(--fg);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cookbook-local-toggle input {
+  width: 14px;
+  height: 14px;
+  accent-color: var(--accent, var(--red));
+}
+.cookbook-local-toggle:has(input:disabled) {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+.cookbook-local-status {
+  min-height: 16px;
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--fg-muted);
+}
+.cookbook-local-status.ok { color: color-mix(in srgb, var(--accent, var(--red)) 72%, var(--fg)); }
+.cookbook-local-status.error { color: var(--color-error); }
+
+@media (max-width: 768px) {
+  .cookbook-local-head { flex-direction: column; }
+  .cookbook-local-grid { grid-template-columns: 1fr; }
+  .cookbook-local-toggle {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
 
 /* Download input */
 .cookbook-dl-input {

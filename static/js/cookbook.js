@@ -319,6 +319,174 @@ export function _psQuote(value) {
   return "'" + String(value ?? '').replace(/'/g, "''") + "'";
 }
 
+function _stripHfModelInput(input) {
+  let raw = String(input || '').trim();
+  if (!raw) return { repo: '', include: '' };
+  raw = raw.replace(/^hf\.co\//i, '');
+  try {
+    const url = new URL(raw);
+    if (/^(www\.)?huggingface\.co$/i.test(url.hostname)) {
+      const parts = url.pathname.split('/').filter(Boolean);
+      if (parts.length >= 2) {
+        const repo = `${parts[0]}/${parts[1]}`;
+        let include = '';
+        const fileIdx = parts.findIndex(p => ['blob', 'resolve'].includes(p));
+        if (fileIdx >= 0 && parts.length > fileIdx + 2) {
+          include = parts.slice(fileIdx + 2).join('/');
+        }
+        return { repo, include };
+      }
+    }
+  } catch {}
+  const tag = raw.match(/^([^\s/:]+\/[^\s/:]+):([^\s/]+)$/);
+  if (tag) return { repo: tag[1], include: `*${tag[2]}*` };
+  return { repo: raw.replace(/[?#].*$/, '').replace(/\/+$/, ''), include: '' };
+}
+
+function _looksLikeGgufInput(repo, include) {
+  const text = `${repo || ''} ${include || ''}`.toLowerCase();
+  return text.includes('gguf') || text.includes('.gguf') || /\bq[2-8]_[a-z0-9_]+\b/i.test(text) || /\biq[1-4]_[a-z0-9_]+\b/i.test(text);
+}
+
+function _pickLocalLlmBackend(repo, include, selected, host) {
+  if (selected && selected !== 'auto') return selected;
+  if (_looksLikeGgufInput(repo, include) || _isWindows(host) || _isMetal()) return 'llamacpp';
+  return 'vllm';
+}
+
+function _resolveLocalLlmHost() {
+  const srvEl = document.getElementById('cookbook-local-server') || document.getElementById('hwfit-dl-server') || document.getElementById('hwfit-server-select');
+  const srvVal = srvEl ? srvEl.value : 'local';
+  if (!srvVal || srvVal === 'local') return '';
+  return _serverByVal(srvVal)?.host || '';
+}
+
+function _addHostDownloadFields(payload, host) {
+  const server = _envState.servers.find(sv => sv.host === host) || {};
+  const env = host ? (server.env || 'none') : _envState.env;
+  const envPath = host ? (server.envPath || '') : _envState.envPath;
+  if (_envState.hfToken) payload.hf_token = _envState.hfToken;
+  if (host) {
+    payload.remote_host = host;
+    const sshPort = _getPort(host);
+    if (sshPort) payload.ssh_port = sshPort;
+  }
+  const platform = _getPlatform(host);
+  if (platform) payload.platform = platform;
+  if (platform === 'windows') {
+    if (env === 'venv' && envPath) {
+      payload.env_prefix = '& ' + _psQuote(envPath.endsWith('\\Scripts\\Activate.ps1') ? envPath : envPath + '\\Scripts\\Activate.ps1');
+    } else if (env === 'conda' && envPath) {
+      payload.env_prefix = 'conda activate ' + _psQuote(envPath);
+    }
+  } else {
+    if (env === 'venv' && envPath) {
+      payload.env_prefix = 'source ' + _shellQuote(envPath.endsWith('/bin/activate') ? envPath : envPath + '/bin/activate');
+    } else if (env === 'conda' && envPath) {
+      payload.env_prefix = 'eval "$(conda shell.bash hook)" && conda activate ' + _shellQuote(envPath);
+    }
+  }
+  return payload;
+}
+
+function _setLocalLlmStatus(message, tone = '') {
+  const el = document.getElementById('cookbook-local-status');
+  if (!el) return;
+  el.textContent = message || '';
+  el.className = `cookbook-local-status${tone ? ' ' + tone : ''}`;
+}
+
+async function _startLocalLlmSetup() {
+  const btn = document.getElementById('cookbook-local-start');
+  const input = document.getElementById('cookbook-local-model-id');
+  const includeEl = document.getElementById('cookbook-local-include');
+  const backendEl = document.getElementById('cookbook-local-backend');
+  const portEl = document.getElementById('cookbook-local-port');
+  const autoServeEl = document.getElementById('cookbook-local-autoserve');
+  const parsed = _stripHfModelInput(input?.value || '');
+  const repo = parsed.repo;
+  if (!/^[^\s/]+\/[^\s/]+$/.test(repo)) {
+    _setLocalLlmStatus('Enter a full HuggingFace repo ID like Qwen/Qwen2.5-7B-Instruct.', 'error');
+    input?.focus();
+    return;
+  }
+
+  const include = (includeEl?.value || parsed.include || '').trim();
+  const host = _resolveLocalLlmHost();
+  const backend = _pickLocalLlmBackend(repo, include, backendEl?.value || 'auto', host);
+  const shortName = repo.split('/').pop();
+  const downloadPayload = _addHostDownloadFields({ repo_id: repo }, host);
+  if (backend === 'llamacpp') {
+    downloadPayload.include = include || '*Q4_K_M*.gguf';
+    downloadPayload.disable_hf_transfer = true;
+  } else if (include) {
+    downloadPayload.include = include;
+  }
+
+  btn.disabled = true;
+  const oldText = btn.textContent;
+  btn.textContent = 'Starting...';
+  try {
+    _retryDownload(shortName, downloadPayload);
+    if (backend === 'vllm' && autoServeEl?.checked) {
+      const port = (portEl?.value || '').trim() || _nextAvailablePort();
+      const fields = {
+        backend: 'vllm',
+        port,
+        tp: '1',
+        ctx: '8192',
+        gpu_mem: '0.90',
+        max_seqs: '4',
+        dtype: 'auto',
+        trust_remote: false,
+        prefix_cache: true,
+        auto_tool: true,
+      };
+      const cmd = _buildServeCmd(fields, repo, 'vllm');
+      await _launchServeTask(shortName, repo, cmd, fields, host);
+      _setLocalLlmStatus(`Downloading and launching ${shortName} with vLLM. The endpoint is registered after the server starts.`, 'ok');
+    } else if (backend === 'llamacpp') {
+      _setLocalLlmStatus(`Downloading GGUF for ${shortName}. When it finishes, open Serve and launch the cached file with llama.cpp.`, 'ok');
+    } else {
+      _setLocalLlmStatus(`Downloading ${shortName}. Turn on auto-serve to launch vLLM after setup starts.`, 'ok');
+    }
+    try {
+      const tab = document.querySelector('.cookbook-tab[data-backend="Running"]');
+      if (tab) tab.click();
+      else _renderRunningTab();
+    } catch {}
+  } catch (e) {
+    _setLocalLlmStatus('Setup failed: ' + (e?.message || e), 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = oldText;
+  }
+}
+
+function _wireLocalLlmSetup() {
+  const btn = document.getElementById('cookbook-local-start');
+  const input = document.getElementById('cookbook-local-model-id');
+  const backendEl = document.getElementById('cookbook-local-backend');
+  const includeEl = document.getElementById('cookbook-local-include');
+  const autoServeEl = document.getElementById('cookbook-local-autoserve');
+  const updateHint = () => {
+    const parsed = _stripHfModelInput(input?.value || '');
+    const backend = _pickLocalLlmBackend(parsed.repo, includeEl?.value || parsed.include || '', backendEl?.value || 'auto', _resolveLocalLlmHost());
+    if (autoServeEl) autoServeEl.disabled = backend !== 'vllm';
+    if (backend === 'llamacpp') {
+      _setLocalLlmStatus('Auto selected llama.cpp. Use a GGUF repo or paste a GGUF file URL for best results.');
+    } else {
+      _setLocalLlmStatus('Auto selected vLLM. It will serve an OpenAI-compatible endpoint on the selected port.');
+    }
+  };
+  btn?.addEventListener('click', _startLocalLlmSetup);
+  input?.addEventListener('keydown', (e) => { if (e.key === 'Enter') _startLocalLlmSetup(); });
+  input?.addEventListener('input', updateHint);
+  backendEl?.addEventListener('change', updateHint);
+  includeEl?.addEventListener('input', updateHint);
+  updateHint();
+}
+
 export function _buildEnvPrefix() {
   if (_isWindows()) return _buildEnvPrefixWindows();
   let parts = [];
@@ -1253,6 +1421,8 @@ function _wireTabEvents(body) {
       try { localStorage.setItem('cookbook_dl_tab_folded_v1', folded ? '0' : '1'); } catch {}
     });
   }
+  _wireLocalLlmSetup();
+
   const hfToggle = document.getElementById('cookbook-hf-latest-toggle');
   const hfArrow = document.getElementById('cookbook-hf-latest-arrow');
   const hfList = document.getElementById('cookbook-hf-latest-list');
@@ -1579,6 +1749,36 @@ function _renderRecipes() {
   // a render before the user's pick registered) into the first saved server,
   // silently sending downloads to the wrong server. An empty selection means Local; the user
   // chooses a remote server explicitly via the dropdown.
+
+  html += '<div class="cookbook-local-setup">';
+  html += '<div class="cookbook-local-head">';
+  html += '<div>';
+  html += '<h3>Local LLM setup</h3>';
+  html += '<p>Paste a HuggingFace ID, pick an engine, and agent-P will download the model and start a local endpoint when it can.</p>';
+  html += '</div>';
+  html += '<span class="cookbook-local-chip">OpenAI compatible</span>';
+  html += '</div>';
+  html += '<div class="cookbook-local-grid">';
+  html += '<input type="text" class="cookbook-field-input cookbook-local-model" id="cookbook-local-model-id" placeholder="Qwen/Qwen2.5-7B-Instruct or TheBloke/model-GGUF" />';
+  html += '<select class="cookbook-field-input" id="cookbook-local-backend" title="Serving engine">';
+  html += '<option value="auto" selected>Auto engine</option>';
+  html += '<option value="vllm">vLLM</option>';
+  html += '<option value="llamacpp">llama.cpp</option>';
+  html += '</select>';
+  if (_es.servers.length > 1) {
+    html += '<select class="cookbook-field-input" id="cookbook-local-server" title="Install on server">';
+    html += _buildServerOpts(true);
+    html += '</select>';
+  } else {
+    html += '<input type="hidden" id="cookbook-local-server" value="local" />';
+  }
+  html += '<input type="text" class="cookbook-field-input" id="cookbook-local-include" placeholder="GGUF include: *Q4_K_M*.gguf" />';
+  html += '<input type="text" class="cookbook-field-input" id="cookbook-local-port" placeholder="Port: auto" inputmode="numeric" />';
+  html += '<label class="cookbook-local-toggle"><input type="checkbox" id="cookbook-local-autoserve" checked /><span>Auto-serve vLLM</span></label>';
+  html += '<button type="button" class="cookbook-btn" id="cookbook-local-start">Start local setup</button>';
+  html += '</div>';
+  html += '<div class="cookbook-local-status" id="cookbook-local-status"></div>';
+  html += '</div>';
 
   // Manual download input
   html += `<div style="margin-top:7px;margin-bottom:2px;display:flex;gap:4px;align-items:center;">`;

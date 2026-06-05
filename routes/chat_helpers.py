@@ -6,6 +6,7 @@ import logging
 import os
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Optional
 
 from core.models import ChatMessage
@@ -21,6 +22,14 @@ from routes.prefs_routes import _load_for_user as load_prefs_for_user
 from fastapi import HTTPException
 
 logger = logging.getLogger(__name__)
+_TOKEN_OPTIMIZER_PATH = Path(__file__).resolve().parent.parent / "integrations" / "token_optimizer" / "caveman.md"
+_TOKEN_OPTIMIZER_FALLBACK = (
+    "Respond terse. Preserve all technical substance. Drop filler, pleasantries, "
+    "articles, and hedging. Keep code, commands, filenames, API names, and quoted "
+    "errors unchanged. Use normal clarity for security warnings, irreversible "
+    "actions, or confused users."
+)
+_TOKEN_OPTIMIZER_PROMPT: Optional[str] = None
 
 
 # ── Data containers ────────────────────────────────────────────────────── #
@@ -63,6 +72,30 @@ class ChatContext:
     # The chat route emits a doc_update SSE event for each before streaming
     # begins, so the editor pane switches to the new doc immediately.
     auto_opened_docs: list = field(default_factory=list)
+
+
+def _get_token_optimizer_prompt() -> str:
+    """Load the installed token optimizer prompt once."""
+    global _TOKEN_OPTIMIZER_PROMPT
+    if _TOKEN_OPTIMIZER_PROMPT is None:
+        try:
+            _TOKEN_OPTIMIZER_PROMPT = _TOKEN_OPTIMIZER_PATH.read_text(encoding="utf-8").strip()
+        except Exception as exc:
+            logger.warning("Token optimizer prompt unavailable, using fallback: %s", exc)
+            _TOKEN_OPTIMIZER_PROMPT = _TOKEN_OPTIMIZER_FALLBACK
+    return _TOKEN_OPTIMIZER_PROMPT
+
+
+def apply_token_optimizer_preface(preface: list, enabled: bool = True) -> None:
+    """Inject terse-response rules into the first system message when enabled."""
+    if not enabled:
+        return
+    prompt = _get_token_optimizer_prompt()
+    for msg in preface:
+        if msg.get("role") == "system":
+            msg["content"] = f"{msg.get('content', '').rstrip()}\n\n{prompt}".strip()
+            return
+    preface.insert(0, {"role": "system", "content": prompt})
 
 
 # ── Helpers ────────────────────────────────────────────────────────────── #
@@ -448,6 +481,7 @@ async def build_chat_context(
     webhook_manager=None,
     use_enhanced_message: bool = False,
     agent_mode: bool = False,
+    token_optimizer_enabled: bool = True,
 ) -> ChatContext:
     """Build the full context (preface + messages) for an LLM call.
 
@@ -527,6 +561,8 @@ async def build_chat_context(
     # YouTube transcripts
     for transcript in preprocessed.youtube_transcripts:
         preface.append(untrusted_context_message("youtube transcript", transcript))
+
+    apply_token_optimizer_preface(preface, enabled=token_optimizer_enabled)
 
     # Normalize model ID. Prefer cached endpoint models so group chat does not
     # re-hit slow local /models endpoints on every participant turn.

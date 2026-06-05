@@ -1315,6 +1315,39 @@ function initializeEventListeners() {
 
 
 
+  function initTokenOptimizerToggle() {
+    const topBar = el('chat-container')?.querySelector('.chat-top-bar');
+    if (!topBar) return;
+    let btn = el('token-optimizer-toggle');
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'token-optimizer-toggle';
+      btn.id = 'token-optimizer-toggle';
+      btn.innerHTML = '<span class="token-optimizer-track" aria-hidden="true"><span class="token-optimizer-thumb"></span></span><span class="token-optimizer-label" id="token-optimizer-label">Token optimizer enabled</span>';
+      topBar.appendChild(btn);
+    }
+    const label = el('token-optimizer-label');
+    if (!label) return;
+    const key = 'agent-p-token-optimizer-enabled';
+    const read = () => {
+      try { return localStorage.getItem(key) !== 'false'; }
+      catch (_) { return true; }
+    };
+    const write = (enabled) => {
+      window.__agentPTokenOptimizerEnabled = enabled;
+      try { localStorage.setItem(key, enabled ? 'true' : 'false'); } catch (_) {}
+      btn.classList.toggle('is-off', !enabled);
+      btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+      label.textContent = enabled ? 'Token optimizer enabled' : 'Token optimizer disabled';
+      btn.title = enabled ? 'Token optimizer is reducing response tokens' : 'Token optimizer is off';
+    };
+    write(read());
+    btn.addEventListener('click', () => write(!window.__agentPTokenOptimizerEnabled));
+  }
+
+  initTokenOptimizerToggle();
+
   // Feature visibility — hide admin-disabled features
   // Use prefetched data from login page if available
   const _prefetchedFeatures = sessionStorage.getItem('ody-prefetch-features');
@@ -2411,7 +2444,12 @@ function initializeEventListeners() {
   const UI_VIS_ADMIN_ONLY = new Set([]);
 
   function loadUIVis() {
-    return Storage.getJSON(UI_VIS_KEY, {});
+    const state = Storage.getJSON(UI_VIS_KEY, {});
+    if (state['sessions-section'] === false) {
+      delete state['sessions-section'];
+      saveUIVis(state);
+    }
+    return state;
   }
 
   function saveUIVis(state) {
@@ -2422,7 +2460,9 @@ function initializeEventListeners() {
     Object.entries(UI_VIS_MAP).forEach(([key, selector]) => {
       // section-drag-reorder uses a body class instead of inline styles
       if (key === 'section-drag-reorder') return;
-      const visible = key in state ? state[key] !== false : !UI_VIS_DEFAULT_OFF.has(key);
+      const visible = key === 'sessions-section'
+        ? true
+        : (key in state ? state[key] !== false : !UI_VIS_DEFAULT_OFF.has(key));
       document.querySelectorAll(selector).forEach(el => {
         el.style.display = visible ? '' : 'none';
       });
@@ -3572,6 +3612,7 @@ function startAgentPApp() {
 
   // ── Dual-purpose send/mic button ──
   const sendBtn = document.querySelector('.send-btn');
+  const voiceTalkBtn = el('voice-talk-btn');
   const messageInput = el('message');
   const modelPickerWrap = document.getElementById('model-picker-wrap');
 
@@ -3589,6 +3630,76 @@ function startAgentPApp() {
 
   function _hasAttachments() {
     return fileHandlerModule.getPendingCount && fileHandlerModule.getPendingCount() > 0;
+  }
+
+  async function _getSpeechStats() {
+    const [sttRes, ttsRes] = await Promise.all([
+      fetch('/api/stt/stats', { credentials: 'same-origin' }),
+      fetch('/api/tts/stats', { credentials: 'same-origin' }),
+    ]);
+    const stt = sttRes.ok ? await sttRes.json() : {};
+    const tts = ttsRes.ok ? await ttsRes.json() : {};
+    return { stt, tts };
+  }
+
+  async function _ensureLocalTalkReady() {
+    const { stt, tts } = await _getSpeechStats();
+    if (stt.provider !== 'local') {
+      throw new Error('Local ASR is not enabled. Set Speech to Text to Local (Whisper) in Settings.');
+    }
+    if (!stt.available) {
+      throw new Error('Local ASR is not ready. Install faster-whisper, choose a local Whisper model, and try again.');
+    }
+    if (tts.provider !== 'local') {
+      throw new Error('Local TTS is not enabled. Set Text to Speech to Local (Kokoro-82M) in Settings.');
+    }
+    if (!tts.available || !tts.ready) {
+      throw new Error('Local TTS is not ready. Install Kokoro/soundfile and make sure the local TTS engine can load.');
+    }
+    voiceRecorderModule._sttProvider = 'local';
+    if (window.aiTTSManager) {
+      await window.aiTTSManager.checkAvailability();
+      window.aiTTSManager.autoPlay = true;
+    }
+    return true;
+  }
+
+  async function _startLocalTalkTurn() {
+    if (!voiceTalkBtn) return;
+    if (voiceRecorderModule.getIsRecording()) {
+      voiceRecorderModule.stopRecording();
+      return;
+    }
+    try {
+      await _ensureLocalTalkReady();
+    } catch (err) {
+      uiModule.showError(err.message || 'Local voice engines are not ready.');
+      return;
+    }
+
+    if (messageInput) {
+      messageInput.value = '';
+      messageInput.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    voiceTalkBtn.classList.add('recording');
+    voiceTalkBtn.setAttribute('aria-pressed', 'true');
+    voiceTalkBtn.title = 'Stop talking';
+
+    voiceRecorderModule.startRecording(
+      (audioFile) => fileHandlerModule.addFiles([audioFile]),
+      uiModule.showToast,
+      uiModule.showError,
+      {
+        onTranscript: () => {
+          setTimeout(() => {
+            if (messageInput && messageInput.value.trim()) {
+              if (sendBtn) sendBtn.click();
+              else handleSubmit(new Event('submit'));
+            }
+          }, 80);
+        },
+      }
+    );
   }
 
   function _updateSendBtnIcon() {
@@ -3723,6 +3834,13 @@ function startAgentPApp() {
 
       // Otherwise, send message
       handleSubmit(e);
+    });
+  }
+
+  if (voiceTalkBtn) {
+    voiceTalkBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      _startLocalTalkTurn();
     });
   }
 

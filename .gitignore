@@ -29,6 +29,8 @@ logs/
 node_modules/
 services/node_modules/
 services/data/
+.tool-cache/
+.vendor/
 
 # IDE / Editor
 .aider*
